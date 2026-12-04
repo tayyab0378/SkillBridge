@@ -51,9 +51,9 @@ async function callGeminiWithFallback(
   apiKey: string,
 ): Promise<GeminiResult> {
   const models = [
-    "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-  ];
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+];
 
   let lastResult: GeminiResult = {
     ok: false,

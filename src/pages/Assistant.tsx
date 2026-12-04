@@ -120,6 +120,7 @@ export default function Assistant() {
         body: JSON.stringify({ messages: next.slice(-12).map(({ role, content: c }) => ({ role, content: c })) }),
       });
       const data = await res.json().catch(() => ({}));
+      console.log('AI Assistant response:', res.status, data);
       if (!res.ok) {
         throw new Error(data.error || 'The assistant is unavailable right now (' + res.status + ').');
       }
@@ -131,8 +132,9 @@ export default function Assistant() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
-      setBusy(false);
-    }
+  console.log('AI Assistant finally executed');
+  setBusy(false);
+}
   };
 
   const requestSession = (p: Partner) => {
