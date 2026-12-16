@@ -1,5 +1,11 @@
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+
 import type { ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/db';
@@ -18,6 +24,7 @@ interface RegisterInput {
 interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
+  passwordRecovery: boolean;
   register: (input: RegisterInput) => Promise<{ ok: boolean; error?: string }>;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -31,6 +38,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   async function loadProfile(userId: string) {
     const { data, error } = await supabase
@@ -39,33 +47,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', userId)
       .maybeSingle();
 
-    if (!error) setProfile(data);
+    if (!error) {
+      setProfile(data);
+    }
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
-        (async () => {
-          await loadProfile(data.session!.user.id);
-          setLoading(false);
-        })();
-      } else {
-        setLoading(false);
-      }
-    });
+    let mounted = true;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      (async () => {
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setPasswordRecovery(true);
+        }
+
+        if (event === 'SIGNED_OUT') {
+          setPasswordRecovery(false);
+        }
+
         if (session?.user) {
-          await loadProfile(session.user.id);
+          void loadProfile(session.user.id);
         } else {
           setProfile(null);
         }
+
         setLoading(false);
-      })();
+      }
+    );
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!mounted) return;
+
+      if (!error && data.session?.user) {
+        void loadProfile(data.session.user.id);
+      } else {
+        setProfile(null);
+      }
+
+      setLoading(false);
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const register = async (input: RegisterInput) => {
@@ -85,7 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: error.message };
+    }
 
     if (!data.session) {
       return {
@@ -104,7 +131,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: error.message };
+    }
 
     await loadProfile(data.user.id);
     return { ok: true };
@@ -113,29 +142,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     await supabase.auth.signOut();
     setProfile(null);
+    setPasswordRecovery(false);
   };
 
   const resetPassword = async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim(),
+      {
+        redirectTo: `${window.location.origin}/reset-password`,
+      }
+    );
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: error.message };
+    }
 
     return { ok: true };
   };
 
   const updatePassword = async (newPassword: string) => {
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: error.message };
+    }
 
     return { ok: true };
   };
 
   const refreshProfile = async () => {
-    const { data: session } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
 
-    if (session.session?.user) {
-      await loadProfile(session.session.user.id);
+    if (!error && data.session?.user) {
+      await loadProfile(data.session.user.id);
     }
   };
 
@@ -144,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         profile,
         loading,
+        passwordRecovery,
         register,
         login,
         logout,

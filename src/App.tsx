@@ -8,6 +8,7 @@ import RequireAuth from '@/layouts/RequireAuth';
 import Landing from '@/pages/Landing';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
+import ResetPassword from '@/pages/ResetPassword';
 import Dashboard from '@/pages/Dashboard';
 import ExploreStudents from '@/pages/ExploreStudents';
 import StudentProfile from '@/pages/StudentProfile';
@@ -38,6 +39,7 @@ export default function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/blog" element={<Blog />} />
                 <Route path="/blog/:slug" element={<BlogDetail />} />
               </Route>
